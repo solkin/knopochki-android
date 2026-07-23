@@ -258,7 +258,11 @@ class UiAccessibility(
         info.isClickable = node.isAccessibilityClickable && node.isAccessibilityEnabled
         info.isCheckable = node.isAccessibilityCheckable
         info.isChecked = node.isAccessibilityChecked
-        info.isScreenReaderFocusable = true
+        // Появился в API 28; на 24–27 безусловный вызов роняет любого клиента
+        // доступности (TalkBack, uiautomator) через NoSuchMethodError.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.isScreenReaderFocusable = true
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             info.stateDescription = node.accessibilityStateDescription
