@@ -52,9 +52,9 @@ dependencies {
 
 // Координаты для JitPack. Репозиторий многомодульный, поэтому группа —
 // com.github.<user>.<repo>, артефакт — имя модуля; тег релиза должен
-// совпадать с этой версией (напр. тег 0.1.0).
+// совпадать с этой версией (напр. тег 0.1.1).
 group = "com.github.solkin.knopochki-android"
-version = "0.1.0"
+version = "0.1.1"
 
 afterEvaluate {
     publishing {
