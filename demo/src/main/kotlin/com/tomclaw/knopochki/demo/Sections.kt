@@ -29,9 +29,12 @@ import com.tomclaw.knopochki.widget.Button
 import com.tomclaw.knopochki.widget.ButtonStyle
 import com.tomclaw.knopochki.widget.Checkbox
 import com.tomclaw.knopochki.widget.Chip
+import com.tomclaw.knopochki.widget.ChipStyle
 import com.tomclaw.knopochki.widget.Divider
+import com.tomclaw.knopochki.widget.ExtendedFab
 import com.tomclaw.knopochki.widget.Fab
 import com.tomclaw.knopochki.widget.FabSize
+import com.tomclaw.knopochki.widget.SegmentedButton
 import com.tomclaw.knopochki.widget.Icon
 import com.tomclaw.knopochki.widget.IconButton
 import com.tomclaw.knopochki.widget.IconButtonStyle
@@ -39,7 +42,9 @@ import com.tomclaw.knopochki.widget.Image
 import com.tomclaw.knopochki.widget.ImageScale
 import com.tomclaw.knopochki.widget.ListItem
 import com.tomclaw.knopochki.widget.Menu
+import com.tomclaw.knopochki.widget.BottomAppBar
 import com.tomclaw.knopochki.widget.NavigationBar
+import com.tomclaw.knopochki.widget.NavigationRail
 import com.tomclaw.knopochki.widget.Pressable
 import com.tomclaw.knopochki.widget.Progress
 import com.tomclaw.knopochki.widget.ProgressStyle
@@ -51,6 +56,7 @@ import com.tomclaw.knopochki.widget.Switch
 import com.tomclaw.knopochki.widget.Tabs
 import com.tomclaw.knopochki.widget.Text
 import com.tomclaw.knopochki.widget.TextField
+import com.tomclaw.knopochki.widget.TextFieldStyle
 import com.tomclaw.knopochki.widget.TextStyle
 import com.tomclaw.knopochki.widget.TopAppBar
 
@@ -176,6 +182,37 @@ fun buttonsScreen(host: DemoHost): Node = sectionScreen(host, "Buttons") {
                 .add(Fab("+", FabSize.STANDARD) { host.snack("Primary action") }, align = Alignment.CENTER)
                 .add(Fab("★", FabSize.SMALL) { host.snack("Secondary action") }, align = Alignment.CENTER)
         )
+        add(Text("Extended — the action names itself", TextStyle.BODY_SMALL, Role.ON_SURFACE_VARIANT))
+        add(
+            Row(spacingDp = 16f)
+                .add(
+                    ExtendedFab("Compose", Icons.EDIT) { host.snack("Compose") },
+                    align = Alignment.CENTER,
+                )
+                .add(ExtendedFab("Save") { host.snack("Saved") }, align = Alignment.CENTER)
+        )
+    })
+    add(card("Segmented button") {
+        add(Text("One of several — a value, not a section", TextStyle.BODY_SMALL, Role.ON_SURFACE_VARIANT))
+        val ranges = listOf("Day", "Week", "Month")
+        add(
+            SegmentedButton { index, _ -> host.snack(ranges[index]) }
+                .segment(ranges[0])
+                .segment(ranges[1], checked = true)
+                .segment(ranges[2])
+        )
+        add(Text("Multi-select keeps a set, not a choice", TextStyle.BODY_SMALL, Role.ON_SURFACE_VARIANT))
+        val days = listOf("Mon", "Tue", "Wed", "Thu", "Fri")
+        add(
+            SegmentedButton(multiSelect = true) { index, checked ->
+                host.snack(if (checked) days[index] else "${days[index]} off")
+            }
+                .segment(days[0], checked = true)
+                .segment(days[1])
+                .segment(days[2], checked = true)
+                .segment(days[3])
+                .segment(days[4])
+        )
     })
     add(card("Chips") {
         add(Text("Scroll sideways — filters ride a horizontal list", TextStyle.BODY_SMALL, Role.ON_SURFACE_VARIANT))
@@ -203,6 +240,23 @@ fun buttonsScreen(host: DemoHost): Node = sectionScreen(host, "Buttons") {
             spacingDp = 8f,
         )
         add(chips)
+
+        add(Text("Four families, four sets of paddings", TextStyle.BODY_SMALL, Role.ON_SURFACE_VARIANT))
+        val row = FlowRow(spacingDp = 8f, lineSpacingDp = 8f)
+        row.add(
+            Chip("Assist", style = ChipStyle.ASSIST, icon = Icons.FAVORITE) {
+                host.snack("Assist")
+            }
+        )
+        row.add(Chip("Suggestion", style = ChipStyle.SUGGESTION) { host.snack("Suggestion") })
+        // Введённый чип убирает себя сам — ровно то, ради чего у него крестик.
+        val input = Chip("Alice", style = ChipStyle.INPUT, icon = Icons.PERSON)
+        input.onClose = {
+            row.clear()
+            host.snack("Removed")
+        }
+        row.add(input)
+        add(row)
     })
 }
 
@@ -237,7 +291,25 @@ fun selectionScreen(host: DemoHost): Node = sectionScreen(host, "Selection") {
 // -------------------------------------------------------------------- ввод
 
 fun inputScreen(host: DemoHost): Node = sectionScreen(host, "Text input") {
-    add(card("Text fields") {
+    add(card("Filled") {
+        add(
+            Text(
+                "The M3 default: a tinted container and an underline, no cutout to draw",
+                TextStyle.BODY_SMALL,
+                Role.ON_SURFACE_VARIANT,
+            )
+        )
+        add(TextField(label = "Name", style = TextFieldStyle.FILLED, imeAction = ImeAction.NEXT))
+        add(
+            TextField(
+                label = "City",
+                text = "Amsterdam",
+                style = TextFieldStyle.FILLED,
+                imeAction = ImeAction.DONE,
+            )
+        )
+    })
+    add(card("Outlined") {
         add(TextField(label = "Name", containerRole = Role.SURFACE_CONTAINER, imeAction = ImeAction.NEXT))
         lateinit var server: TextField
         server = TextField(
@@ -434,6 +506,45 @@ fun navigationScreen(host: DemoHost): Node = sectionScreen(host, "Navigation") {
         .item(Icons.SETTINGS, "Settings") { label.text = "Settings" }
     navBar.showBadge(1, 5)
     add(navBar)
+
+    add(Text("Navigation rail", TextStyle.TITLE_MEDIUM, Role.ON_SURFACE))
+    add(
+        Text(
+            "The same role on a wide screen: it takes width, which there is plenty of, " +
+                "instead of height, of which there is not.",
+            TextStyle.BODY_SMALL,
+            Role.ON_SURFACE_VARIANT,
+        )
+    )
+    val railLabel = Text("Home", TextStyle.BODY_MEDIUM, Role.ON_SURFACE_VARIANT)
+    lateinit var rail: NavigationRail
+    rail = NavigationRail(header = Fab("+", FabSize.SMALL) { host.snack("New") })
+        .item(Icons.HOME, "Home") { railLabel.text = "Home" }
+        .item(Icons.STAR, "Saved") { railLabel.text = "Saved"; rail.hideBadge(1) }
+        .item(Icons.SETTINGS, "Settings") { railLabel.text = "Settings" }
+    rail.showBadge(1, 3)
+    // Панель живёт во всю высоту, поэтому в прокручиваемой колонке ей нужна
+    // своя коробка — иначе она вытянется на весь список разделов.
+    add(
+        Row(spacingDp = 16f)
+            .add(Surface(rail, Role.SURFACE, Shape.MEDIUM, paddingDp = 0f))
+            .add(railLabel, align = Alignment.CENTER)
+    )
+
+    add(Text("Bottom app bar", TextStyle.TITLE_MEDIUM, Role.ON_SURFACE))
+    add(
+        Text(
+            "Actions over what is already open — not sections. It changes with the screen.",
+            TextStyle.BODY_SMALL,
+            Role.ON_SURFACE_VARIANT,
+        )
+    )
+    add(
+        BottomAppBar(fab = Fab("+", FabSize.STANDARD) { host.snack("New") })
+            .action(Icons.EDIT, "Edit") { host.snack("Edit") }
+            .action(Icons.SHARE, "Share") { host.snack("Share") }
+            .action(Icons.DELETE, "Delete") { host.snack("Delete") }
+    )
 }
 
 // ------------------------------------------------------------- поверх экрана
