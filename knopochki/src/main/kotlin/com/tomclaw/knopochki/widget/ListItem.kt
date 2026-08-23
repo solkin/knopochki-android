@@ -37,8 +37,18 @@ class ListItem(
     supporting: CharSequence? = null,
     private val leading: Node? = null,
     private val trailing: Node? = null,
-    var onClick: (() -> Unit)? = null,
     var onLongClick: (() -> Unit)? = null,
+    /**
+     * Обычное нажатие — и последним параметром не случайно.
+     *
+     * `ListItem("Заголовок", "Пояснение") { ... }` — то, как строку пишут
+     * в девяти случаях из десяти, и замыкающая лямбда обязана попадать
+     * именно сюда. Стоило поставить после него ещё один обработчик, как
+     * все такие вызовы молча начали вешать своё действие на долгое
+     * нажатие: строка перестала отзываться на тап, продолжая
+     * компилироваться.
+     */
+    var onClick: (() -> Unit)? = null,
 ) : Node() {
 
     private val headlineNode = Text(headline, TextStyle.BODY_LARGE, Role.ON_SURFACE)
