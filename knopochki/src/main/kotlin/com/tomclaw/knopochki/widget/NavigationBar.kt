@@ -3,7 +3,6 @@ package com.tomclaw.knopochki.widget
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.Rect
 import android.graphics.RectF
 import android.text.TextPaint
 import android.text.TextUtils
@@ -11,7 +10,6 @@ import android.view.MotionEvent
 import android.view.View
 import com.tomclaw.knopochki.core.ClassNames
 import com.tomclaw.knopochki.core.Node
-import com.tomclaw.knopochki.core.Strings
 import com.tomclaw.knopochki.core.UiContext
 import com.tomclaw.knopochki.draw.Glyph
 import com.tomclaw.knopochki.draw.GlyphCache
@@ -116,21 +114,21 @@ class NavigationBar : Node() {
      * Отдельный вид, а не число ноль: у платформы это разные размеры (6dp
      * против 16dp) и разные смещения от иконки.
      */
-    fun showBadge(index: Int): NavigationBar = setBadge(index, DOT_BADGE)
+    fun showBadge(index: Int): NavigationBar = setBadge(index, Badge.DOT)
 
     /**
-     * Число на бейдже. Больше [MAX_BADGE_NUMBER] показывается как «999+» —
+     * Число на бейдже. Больше [Badge.MAX_NUMBER] показывается как «999+» —
      * дальше цифры перестают помещаться и перестают что-либо значить.
      */
     fun showBadge(index: Int, number: Int): NavigationBar =
         setBadge(index, maxOf(0, number))
 
-    fun hideBadge(index: Int): NavigationBar = setBadge(index, NO_BADGE)
+    fun hideBadge(index: Int): NavigationBar = setBadge(index, Badge.NONE)
 
     private fun setBadge(index: Int, number: Int): NavigationBar {
         val item = items.getOrNull(index) ?: return this
-        if (item.badgeNumber == number) return this
-        item.badgeNumber = number
+        if (item.badge.number == number) return this
+        item.badge.number = number
         // Ширина бейджа зависит от числа, поэтому одной перерисовкой не
         // обойтись: «9» и «999+» занимают разное место.
         host?.requestLayout()
@@ -260,30 +258,13 @@ class NavigationBar : Node() {
         private val bounds = RectF()
 
         /**
-         * Бейдж: [NO_BADGE] — нет, [DOT_BADGE] — точка без числа, иначе число.
-         *
-         * Точка и число — не одно и то же с разным текстом, а два разных
-         * вида: 6dp против 16dp, и от иконки они отставлены по-разному.
+         * Бейдж пункта. Своего места в дереве у него нет — он висит на
+         * иконке и озвучивается вместе с подписью, поэтому живёт полем.
          */
-        var badgeNumber = NO_BADGE
+        val badge = Badge()
 
         /** Сторону бейджа задаёт направление вёрстки — раздаёт панель. */
         var rtl = false
-
-        private val badgePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            textAlign = Paint.Align.CENTER
-        }
-        private val badge = RectF()
-
-        /** Тесные границы строки — нужны только на замере, объект переиспользуется. */
-        private val textBounds = Rect()
-
-        private var badgeText: String? = null
-        private var badgeHalfWidthPx = 0f
-        private var badgeHalfHeightPx = 0f
-        private var badgeOffsetXPx = 0f
-        private var badgeOffsetYPx = 0f
-        private var badgeBaseline = 0f
 
         /**
          * Место пилюли под этим пунктом. Своё и неподвижное — даже когда
@@ -329,8 +310,7 @@ class NavigationBar : Node() {
 
         override fun measure(ui: UiContext, widthSpec: Int, heightSpec: Int) {
             if (measuredTextScale != ui.textScale) {
-                paint.textSize = ui.sp(LABEL_STYLE.sizeSp)
-                paint.typeface = if (LABEL_STYLE.isMedium) ui.medium else ui.regular
+                LABEL_STYLE.applyTo(paint, ui)
                 measuredTextScale = ui.textScale
                 labelLimitPx = -1f
             }
@@ -342,58 +322,8 @@ class NavigationBar : Node() {
                 visibleLabel = TextUtils.ellipsize(label, paint, limit, TextUtils.TruncateAt.END)
                 labelLimitPx = limit
             }
-            measureBadge(ui)
+            badge.measure(ui)
             setMeasured(width, View.MeasureSpec.getSize(heightSpec))
-        }
-
-        /**
-         * Размер бейджа и его отступ от иконки.
-         *
-         * Считается на замере, а не в кадре: ширина зависит от строки, а
-         * мерить строку каждую отрисовку — та же расточительность, что и
-         * резать подпись.
-         */
-        private fun measureBadge(ui: UiContext) {
-            when {
-                badgeNumber == NO_BADGE -> {
-                    badgeText = null
-                    badgeHalfWidthPx = 0f
-                    badgeHalfHeightPx = 0f
-                }
-
-                badgeNumber == DOT_BADGE -> {
-                    badgeText = null
-                    badgeHalfHeightPx = ui.dp(BADGE_DOT_DP) / 2f
-                    badgeHalfWidthPx = badgeHalfHeightPx
-                    badgeOffsetXPx = ui.dp(BADGE_OFFSET_DP)
-                    // Смещение отмеряется от кромки иконки, а не от центра
-                    // бейджа: `offsetAlignmentMode = edge` в теме M3.
-                    badgeOffsetYPx = ui.dp(BADGE_OFFSET_DP) - badgeHalfHeightPx
-                }
-
-                else -> {
-                    badgePaint.textSize = ui.sp(BADGE_STYLE.sizeSp)
-                    badgePaint.typeface = if (BADGE_STYLE.isMedium) ui.medium else ui.regular
-                    val text = if (badgeNumber > MAX_BADGE_NUMBER) {
-                        "$MAX_BADGE_NUMBER+"
-                    } else {
-                        badgeNumber.toString()
-                    }
-                    badgeText = text
-                    val half = ui.dp(BADGE_TEXT_DP) / 2f
-                    badgePaint.getTextBounds(text, 0, text.length, textBounds)
-                    badgeHalfHeightPx =
-                        maxOf(half, textBounds.height() / 2f + ui.dp(BADGE_PADDING_V_DP))
-                    // Круглый бейдж на одну цифру, вытянутый на несколько:
-                    // ширина не опускается ниже высоты.
-                    badgeHalfWidthPx = maxOf(
-                        maxOf(half, badgePaint.measureText(text) / 2f + ui.dp(BADGE_PADDING_H_DP)),
-                        badgeHalfHeightPx,
-                    )
-                    badgeOffsetXPx = ui.dp(BADGE_TEXT_OFFSET_X_DP)
-                    badgeOffsetYPx = ui.dp(BADGE_TEXT_OFFSET_Y_DP) - badgeHalfHeightPx
-                }
-            }
         }
 
         override fun layout(l: Int, t: Int, r: Int, b: Int) {
@@ -413,22 +343,7 @@ class NavigationBar : Node() {
             labelBaseline = t + labelCenterOffsetPx - (paint.ascent() + paint.descent()) / 2f
             if (iconSizePx > 0f) iconPath = GlyphCache.path(icon, iconSizePx)
 
-            if (badgeNumber != NO_BADGE) {
-                // Бейдж висит на верхнем углу иконки со стороны конца строки —
-                // в RTL это левый угол.
-                val centerX = if (rtl) {
-                    iconLeft - badgeHalfWidthPx + badgeOffsetXPx
-                } else {
-                    iconLeft + iconSizePx + badgeHalfWidthPx - badgeOffsetXPx
-                }
-                val centerY = iconTop + badgeOffsetYPx
-                badge.set(
-                    centerX - badgeHalfWidthPx, centerY - badgeHalfHeightPx,
-                    centerX + badgeHalfWidthPx, centerY + badgeHalfHeightPx,
-                )
-                badgeBaseline =
-                    centerY - (badgePaint.ascent() + badgePaint.descent()) / 2f
-            }
+            badge.layout(iconLeft, iconTop, iconSizePx, rtl)
         }
 
         override fun contains(x: Float, y: Float): Boolean = bounds.contains(x, y)
@@ -472,22 +387,9 @@ class NavigationBar : Node() {
             paint.color = if (selected) ui[Role.ON_SURFACE] else ui[Role.ON_SURFACE_VARIANT]
             canvas.drawText(visibleLabel, 0, visibleLabel.length, centerX, labelBaseline, paint)
 
-            drawBadge(canvas, ui)
-        }
-
-        /**
-         * Бейдж поверх иконки.
-         *
-         * Рисуется последним: он перекрывает иконку, а не наоборот, и
-         * подпись ему не мешает — до неё он не достаёт.
-         */
-        private fun drawBadge(canvas: Canvas, ui: UiContext) {
-            if (badgeNumber == NO_BADGE) return
-            val corner = badge.height() / 2f
-            canvas.drawRoundRect(badge, corner, corner, ui.fillRole(Role.ERROR))
-            val text = badgeText ?: return
-            badgePaint.color = ui[Role.ON_ERROR]
-            canvas.drawText(text, badge.centerX(), badgeBaseline, badgePaint)
+            // Бейдж последним: он перекрывает иконку, а не наоборот, а до
+            // подписи не достаёт вовсе.
+            badge.draw(canvas, ui)
         }
 
         override fun onTouch(event: MotionEvent, ui: UiContext): Boolean {
@@ -537,23 +439,8 @@ class NavigationBar : Node() {
 
         // -------------------------------------------------------- доступность
 
-        /**
-         * Бейдж входит в подпись пункта.
-         *
-         * Значок, который видно, но не слышно, — это потерянная для
-         * TalkBack часть экрана. Формулировки взяты у Material: она тоже
-         * озвучивает бейдж как уведомления, хотя считать им можно что
-         * угодно.
-         */
-        override val accessibilityLabel: CharSequence
-            get() = when {
-                badgeNumber == NO_BADGE -> label
-                badgeNumber == DOT_BADGE -> Strings.current.badgeDot(label)
-                badgeNumber > MAX_BADGE_NUMBER ->
-                    Strings.current.badgeOverflow(label, MAX_BADGE_NUMBER)
-
-                else -> Strings.current.badgeCount(label, badgeNumber)
-            }
+        /** Бейдж входит в подпись пункта — см. [Badge.describe]. */
+        override val accessibilityLabel: CharSequence get() = badge.describe(label)
 
         override val accessibilityClassName: String get() = ClassNames.BUTTON
 
@@ -577,39 +464,10 @@ class NavigationBar : Node() {
 
         private companion object {
             val LABEL_STYLE = TextStyle.LABEL_MEDIUM
-
-            /**
-             * Размеры бейджа сняты с ресурсов Material Components:
-             * `m3_comp_badge_size`, `m3_comp_badge_large_size`,
-             * `mtrl_badge_long_text_horizontal_padding`,
-             * `m3_badge_with_text_vertical_padding`, `m3_badge_offset`,
-             * `m3_badge_with_text_offset` и — отдельно для нижней панели —
-             * `m3_nav_badge_with_text_vertical_offset`.
-             */
-            val BADGE_STYLE = TextStyle.LABEL_SMALL
-
-            const val BADGE_DOT_DP = 6f
-            const val BADGE_TEXT_DP = 16f
-            const val BADGE_PADDING_H_DP = 4f
-            const val BADGE_PADDING_V_DP = 2f
-
-            const val BADGE_OFFSET_DP = 6f
-            const val BADGE_TEXT_OFFSET_X_DP = 12f
-            const val BADGE_TEXT_OFFSET_Y_DP = 14f
         }
     }
 
     private companion object {
-        /**
-         * Состояния бейджа. Отрицательные, потому что ноль — это законное
-         * число на бейдже, а не его отсутствие.
-         */
-        const val NO_BADGE = -2
-        const val DOT_BADGE = -1
-
-        /** `m3_badge_max_number`: дальше цифры не помещаются. */
-        const val MAX_BADGE_NUMBER = 999
-
         const val HEIGHT_DP = 80f
         const val ICON_DP = 24f
 
