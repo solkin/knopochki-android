@@ -49,6 +49,16 @@ interface NestedScroll {
 
     /** Остаток, который содержимое не смогло использовать. Возвращает взятое. */
     fun onNestedPostScroll(delta: Int): Int
+
+    /**
+     * Палец отпущен (или жест отменён).
+     *
+     * Сворачивающейся шапке это безразлично — она замирает там, где её
+     * оставили. А вот жест «потянуть и отпустить» без этого не собрать:
+     * решение, сработать или отыграть назад, принимается именно в момент
+     * отпускания.
+     */
+    fun onNestedScrollReleased() = Unit
 }
 
 /**
@@ -513,6 +523,7 @@ class ScrollEngine(private val orientation: Orientation) {
     }
 
     private fun endGesture() {
+        nested?.onNestedScrollReleased()
         target = null
         swallowGesture = false
         dragging = false
