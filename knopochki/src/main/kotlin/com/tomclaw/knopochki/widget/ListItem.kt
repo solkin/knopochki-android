@@ -3,6 +3,7 @@ package com.tomclaw.knopochki.widget
 import android.graphics.Canvas
 import android.graphics.RectF
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.View
 import com.tomclaw.knopochki.core.ClassNames
 import com.tomclaw.knopochki.core.Node
@@ -37,6 +38,7 @@ class ListItem(
     private val leading: Node? = null,
     private val trailing: Node? = null,
     var onClick: (() -> Unit)? = null,
+    var onLongClick: (() -> Unit)? = null,
 ) : Node() {
 
     private val headlineNode = Text(headline, TextStyle.BODY_LARGE, Role.ON_SURFACE)
@@ -45,13 +47,29 @@ class ListItem(
 
     private val ripple = Ripple()
 
+    private val longPressTimeout = ViewConfiguration.getLongPressTimeout().toLong()
+
+    /** Отложенное срабатывание долгого нажатия; снимается на любом исходе жеста. */
+    private val longPressRunnable = Runnable { fireLongPress() }
+
+    /** Долгое нажатие уже сработало — отпускание не должно дать ещё и обычный клик. */
+    private var longPressFired = false
+
     /** Строка уходит в пул: волна, нажатие и слоты — от прежнего индекса. */
     override fun onRecycled() {
         isFocused = false
         ripple.reset()
         pressed = false
+        // Строка уезжает в пул вместе с назначенным таймером: не сняв его,
+        // долгое нажатие сработало бы уже на чужих данных.
+        cancelLongPress()
         leading?.onRecycled()
         trailing?.onRecycled()
+    }
+
+    override fun onDetached() {
+        cancelLongPress()
+        super.onDetached()
     }
 
     private val bounds = RectF()
@@ -213,18 +231,21 @@ class ListItem(
     override fun onTouch(event: MotionEvent, ui: UiContext): Boolean {
         // Строка без обработчика — просто текст: волна по ней обещала бы
         // действие, которого нет.
-        if (onClick == null) return false
+        if (onClick == null && onLongClick == null) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (!bounds.contains(event.x, event.y)) return false
                 ripple.press(event.x, event.y, bounds)
                 pressed = true
+                longPressFired = false
+                if (onLongClick != null) ui.postDelayed(longPressTimeout, longPressRunnable)
                 ui.requestFrame()
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
                 if (pressed && !bounds.contains(event.x, event.y)) {
                     ripple.cancel()
+                    cancelLongPress()
                     ui.requestFrame()
                     pressed = false
                 }
@@ -233,13 +254,17 @@ class ListItem(
             MotionEvent.ACTION_UP -> {
                 if (!pressed) return false
                 pressed = false
+                cancelLongPress()
                 ripple.release()
                 ui.requestFrame()
-                onClick?.invoke()
+                // Долгое нажатие уже отработало на этом же жесте — отпускание
+                // только гасит волну, иначе одно касание сделало бы два дела.
+                if (!longPressFired) onClick?.invoke()
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
                 ripple.cancel()
+                cancelLongPress()
                 ui.requestFrame()
                 pressed = false
                 return false
@@ -268,6 +293,8 @@ class ListItem(
 
     override val isAccessibilityClickable: Boolean get() = onClick != null
 
+    override val isAccessibilityLongClickable: Boolean get() = onLongClick != null
+
     override fun performAccessibilityClick(ui: UiContext): Boolean {
         val click = onClick ?: return false
         click.invoke()
@@ -276,7 +303,27 @@ class ListItem(
         return true
     }
 
+    override fun performAccessibilityLongClick(ui: UiContext): Boolean {
+        val longClick = onLongClick ?: return false
+        longClick.invoke()
+        ui.invalidate()
+        ui.notifyStateChanged(this)
+        return true
+    }
+
     // ------------------------------------------------------------ внутреннее
+
+    private fun fireLongPress() {
+        if (!pressed) return
+        longPressFired = true
+        val ui = host ?: return
+        onLongClick?.invoke()
+        ui.requestFrame()
+    }
+
+    private fun cancelLongPress() {
+        host?.removeCallback(longPressRunnable)
+    }
 
     /** Текст меняет и высоту строки, и её озвучку — нужен полный круг. */
     private fun contentChanged() {

@@ -127,6 +127,16 @@ abstract class Node {
     /** Нажатие, пришедшее от сервиса доступности, а не от пальца. */
     open fun performAccessibilityClick(ui: UiContext): Boolean = false
 
+    /**
+     * Умеет ли узел долгое нажатие. Отдельный признак, а не догадка по
+     * наличию обработчика: службе доступности долгое нажатие надо предложить
+     * явным действием, пальцем его никто не «нащупает».
+     */
+    open val isAccessibilityLongClickable: Boolean get() = false
+
+    /** Долгое нажатие от службы доступности. */
+    open fun performAccessibilityLongClick(ui: UiContext): Boolean = false
+
     // -------------------------------------------------------------- фокус
 
     /**

@@ -91,6 +91,18 @@ class UiAccessibility(
                         handled
                     }
                 }
+                AccessibilityNodeInfo.ACTION_LONG_CLICK -> {
+                    if (!node.isAccessibilityLongClickable || !node.isAccessibilityEnabled) {
+                        false
+                    } else {
+                        val handled = node.performAccessibilityLongClick(ui)
+                        if (handled) {
+                            sendEvent(virtualViewId, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED)
+                            host.invalidate()
+                        }
+                        handled
+                    }
+                }
                 AccessibilityNodeInfo.ACTION_SCROLL_FORWARD,
                 AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD,
                 -> {
@@ -256,6 +268,7 @@ class UiAccessibility(
         // Выключенный узел не должен объявляться нажимаемым: TalkBack
         // предложит действие, которое ничего не сделает.
         info.isClickable = node.isAccessibilityClickable && node.isAccessibilityEnabled
+        info.isLongClickable = node.isAccessibilityLongClickable && node.isAccessibilityEnabled
         info.isCheckable = node.isAccessibilityCheckable
         info.isChecked = node.isAccessibilityChecked
         // Появился в API 28; на 24–27 безусловный вызов роняет любого клиента
@@ -282,6 +295,9 @@ class UiAccessibility(
 
         if (node.isAccessibilityClickable && node.isAccessibilityEnabled) {
             info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
+        }
+        if (node.isAccessibilityLongClickable && node.isAccessibilityEnabled) {
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_LONG_CLICK)
         }
         // Ползунок и подобные ему меняются шагом, а не нажатием: TalkBack
         // двигает такие жестом прокрутки, и без этих действий ползунок
