@@ -97,8 +97,7 @@ class Text(
     }
 
     private fun configurePaint(ui: UiContext) {
-        paint.textSize = ui.sp(style.sizeSp)
-        paint.typeface = if (style.isMedium) ui.medium else ui.regular
+        style.applyTo(paint, ui)
     }
 
     private fun ensureLayout(ui: UiContext, width: Int) {

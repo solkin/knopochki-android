@@ -541,8 +541,7 @@ class Tabs : Node() {
 
         override fun measure(ui: UiContext, widthSpec: Int, heightSpec: Int) {
             if (measuredTextScale != ui.textScale) {
-                paint.textSize = ui.sp(LABEL_STYLE.sizeSp)
-                paint.typeface = if (LABEL_STYLE.isMedium) ui.medium else ui.regular
+                LABEL_STYLE.applyTo(paint, ui)
                 measuredTextScale = ui.textScale
                 labelLimitPx = -1f
             }

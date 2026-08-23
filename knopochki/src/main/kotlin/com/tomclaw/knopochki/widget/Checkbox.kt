@@ -413,8 +413,7 @@ class Checkbox(
     }
 
     private fun configurePaint(ui: UiContext) {
-        paint.textSize = ui.sp(LABEL_STYLE.sizeSp)
-        paint.typeface = if (LABEL_STYLE.isMedium) ui.medium else ui.regular
+        LABEL_STYLE.applyTo(paint, ui)
     }
 
     private fun ensureLayout(ui: UiContext, width: Int) {

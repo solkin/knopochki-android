@@ -93,8 +93,7 @@ class Button(
         host = ui
         val textSize = ui.sp(TextStyle.LABEL_LARGE.sizeSp)
         if (measuredTextSize != textSize) {
-            paint.textSize = textSize
-            paint.typeface = ui.medium
+            TextStyle.LABEL_LARGE.applyTo(paint, ui)
             val padding = ui.dp(if (style == ButtonStyle.TEXT) PADDING_TEXT_DP else PADDING_DP)
             intrinsicWidth = paint.measureText(text) + padding * 2f
             measuredTextSize = textSize

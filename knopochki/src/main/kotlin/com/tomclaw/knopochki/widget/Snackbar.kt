@@ -489,8 +489,7 @@ class Snackbar : Node() {
         override fun measure(ui: UiContext, widthSpec: Int, heightSpec: Int) {
             val textSize = ui.sp(TextStyle.LABEL_LARGE.sizeSp)
             if (measuredTextSize != textSize) {
-                paint.textSize = textSize
-                paint.typeface = ui.medium
+                TextStyle.LABEL_LARGE.applyTo(paint, ui)
                 intrinsicWidth = paint.measureText(label) + ui.dp(PADDING_DP) * 2f
                 measuredTextSize = textSize
             }

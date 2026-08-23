@@ -281,8 +281,7 @@ class TopAppBar(
         val scale = ui.textScale
         val limit = maxOf(0f, available - ui.dp(EXPANDED_MARGIN_DP) * 2f)
         if (expandedScale == scale && expandedLimitPx == limit) return
-        expandedPaint.textSize = ui.sp(size.expandedStyle.sizeSp)
-        expandedPaint.typeface = if (size.expandedStyle.isMedium) ui.medium else ui.regular
+        size.expandedStyle.applyTo(expandedPaint, ui)
         expandedLabel = TextUtils.ellipsize(title, expandedPaint, limit, TextUtils.TruncateAt.END)
         expandedLimitPx = limit
         expandedScale = scale

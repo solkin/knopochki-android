@@ -354,8 +354,7 @@ class SearchBar(
     }
 
     private fun configurePaint(ui: UiContext) {
-        paint.textSize = ui.sp(TextStyle.BODY_LARGE.sizeSp)
-        paint.typeface = ui.regular
+        TextStyle.BODY_LARGE.applyTo(paint, ui)
         paint.getFontMetrics(metrics)
     }
 

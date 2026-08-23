@@ -624,8 +624,7 @@ class NavigationDrawer(
         override fun measure(ui: UiContext, widthSpec: Int, heightSpec: Int) {
             paddingPx = ui.dp(SECTION_PADDING_DP)
             if (measuredTextScale != ui.textScale) {
-                paint.textSize = ui.sp(SECTION_STYLE.sizeSp)
-                paint.typeface = if (SECTION_STYLE.isMedium) ui.medium else ui.regular
+                SECTION_STYLE.applyTo(paint, ui)
                 paint.getFontMetrics(metrics)
                 measuredTextScale = ui.textScale
                 ellipsizedFor = -1f

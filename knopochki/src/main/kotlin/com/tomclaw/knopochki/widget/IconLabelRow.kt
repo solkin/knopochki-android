@@ -55,8 +55,7 @@ internal class IconLabelRow {
      */
     fun configure(ui: UiContext, style: TextStyle) {
         if (textScale == ui.textScale) return
-        paint.textSize = ui.sp(style.sizeSp)
-        paint.typeface = if (style.isMedium) ui.medium else ui.regular
+        style.applyTo(paint, ui)
         paint.getFontMetrics(metrics)
         textScale = ui.textScale
         ellipsizedFor = -1f
