@@ -2,6 +2,7 @@ package com.tomclaw.knopochki.widget
 
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -22,8 +23,23 @@ import com.tomclaw.knopochki.draw.Motion
 import com.tomclaw.knopochki.draw.Shape
 import com.tomclaw.knopochki.theme.Role
 
+/** Вариант поля ввода M3. */
+enum class TextFieldStyle {
+
+    /** Рамка по периметру и вырез под всплывшей подписью. */
+    OUTLINED,
+
+    /**
+     * Заливка со скруглением сверху и подчёркивающей линией снизу.
+     *
+     * Вариант M3 по умолчанию — и по спецификации, и в теме Material,
+     * где `textInputStyle` указывает именно на него.
+     */
+    FILLED,
+}
+
 /**
- * Поле ввода Material 3, вариант outlined.
+ * Поле ввода Material 3 — outlined и filled.
  *
  * Обрамление, плавающую подпись и вырез в рамке рисует узел; сам текст,
  * курсор и выделение — настоящий системный `EditText`, который хост
@@ -33,10 +49,18 @@ import com.tomclaw.knopochki.theme.Role
  * воспроизвести автозамену, ручки выделения, буфер обмена и подсказки
  * клавиатуры — нет. В TCUILite поле открывало модальный `TextBox` на
  * весь экран; здесь ввод происходит на месте.
+ *
+ * **Вертикаль у вариантов разная, и это не украшение.** У outlined значение
+ * стоит по центру рамки, а подпись всплывает на неё сверху, в вырез. У
+ * filled вырезать нечего: подпись всплывает внутрь контейнера, и место ей
+ * освобождает само значение — оно опущено ниже центра. Отсюда три опорные
+ * величины, снятые с настоящего `TextInputLayout` (см. [PADDING_TOP_DP],
+ * [COLLAPSED_TOP_DP]), а не выведенные из «полвысоты».
  */
 class TextField(
     val label: String,
     text: String = "",
+    val style: TextFieldStyle = TextFieldStyle.OUTLINED,
     private val containerRole: Int = Role.SURFACE,
     private val password: Boolean = false,
     private val singleLine: Boolean = true,
@@ -58,6 +82,29 @@ class TextField(
     private val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
     private val box = RectF()
     private val notch = RectF()
+
+    /**
+     * Контур заливки filled-поля: скругление только сверху.
+     *
+     * Отдельным путём, а не двумя `drawRoundRect`: у прямоугольника с
+     * разными радиусами по углам штатного вызова нет, а склейка из двух
+     * фигур оставляет шов по стыку — на сплошной заливке он виден.
+     */
+    private val fillPath = Path()
+
+    /** Радиусы углов заливки: по два числа на угол, по часовой от левого верхнего. */
+    private val fillRadii = FloatArray(8)
+
+    /**
+     * Метрики шрифта, переиспользуемые между кадрами.
+     *
+     * `paint.fontMetrics` создаёт объект на каждое обращение, а вертикаль
+     * filled-поля считается по `top`/`bottom` — тем самым резерву под
+     * выносные, который платформенный `TextView` закладывает через
+     * `includeFontPadding`. Без него базовая линия значения уезжает на два
+     * пикселя вверх относительно оригинала.
+     */
+    private val metrics = Paint.FontMetrics()
 
     /** Показывать ли пароль открыто — переключает глазок. */
     private var passwordVisible = false
@@ -191,9 +238,13 @@ class TextField(
         val corner = Shape.resolve(Shape.EXTRA_SMALL, box.height(), ui.density)
         val outline = if (active) ui[Role.PRIMARY] else ui[Role.OUTLINE]
 
-        val half = stroke / 2f
-        notch.set(box.left + half, box.top + half, box.right - half, box.bottom - half)
-        canvas.drawRoundRect(notch, corner, corner, ui.stroke(outline, stroke))
+        if (style == TextFieldStyle.FILLED) {
+            drawFilledContainer(canvas, ui, corner, stroke, outline)
+        } else {
+            val half = stroke / 2f
+            notch.set(box.left + half, box.top + half, box.right - half, box.bottom - half)
+            canvas.drawRoundRect(notch, corner, corner, ui.stroke(outline, stroke))
+        }
 
         configureValuePaint(ui)
         configureLabelPaint(ui)
@@ -214,8 +265,9 @@ class TextField(
         val textX = if (rtl) box.right - padding else box.left + padding
 
         // Вырез в рамке под плавающей подписью: закрашиваем кусок линии
-        // цветом контейнера, иначе подпись ляжет поверх рамки.
-        if (floating) {
+        // цветом контейнера, иначе подпись ляжет поверх рамки. У filled
+        // рамки нет вовсе — резать нечего, подпись всплывает внутрь.
+        if (floating && style == TextFieldStyle.OUTLINED) {
             val labelWidth = labelWidth()
             val gap = ui.dp(NOTCH_PADDING_DP)
             val notchLeft = if (rtl) textX - labelWidth else textX
@@ -247,15 +299,18 @@ class TextField(
             bottom.toFloat(),
         )
 
-        // Подпись: едет от места первой строки значения к верхней рамке и
-        // уменьшается. У однострочного поля первая строка — по центру, у
-        // многострочного — вверху под отступом.
-        val restingBaseline = if (isSingleLine) {
-            box.centerY() - (valuePaint.ascent() + valuePaint.descent()) / 2f
+        // Подпись едет от места, где её застаёт покой, к своему верхнему
+        // положению и по дороге уменьшается. Оба конца зависят от варианта:
+        // у outlined подпись всплывает на рамку, у filled — внутрь заливки.
+        val restingBaseline = restingLabelBaseline(ui)
+        val floatingBaseline = if (style == TextFieldStyle.FILLED) {
+            // Внутри контейнера, под верхней кромкой. Отсчёт от подъёма строки
+            // (`ascent`), а не от полной высоты с резервом под выносные:
+            // именно так ставит всплывшую подпись `CollapsingTextHelper`.
+            box.top + ui.dp(COLLAPSED_TOP_DP) - labelPaint.ascent()
         } else {
-            box.top + ui.dp(VERTICAL_PADDING_DP) - valuePaint.ascent()
+            box.top - (labelPaint.ascent() + labelPaint.descent()) / 2f
         }
-        val floatingBaseline = box.top - (labelPaint.ascent() + labelPaint.descent()) / 2f
         val baseline = restingBaseline + (floatingBaseline - restingBaseline) * labelProgress
         labelPaint.color = when {
             active -> ui[Role.PRIMARY]
@@ -275,12 +330,7 @@ class TextField(
                 // Глазок снимает маску — тогда показываем как есть.
                 val masked = password && !passwordVisible
                 val shown = if (masked) MASK.repeat(text.length) else text.toString()
-                canvas.drawText(
-                    shown,
-                    textX,
-                    box.centerY() - (valuePaint.ascent() + valuePaint.descent()) / 2f,
-                    valuePaint,
-                )
+                canvas.drawText(shown, textX, valueBaseline(ui), valuePaint)
             } else {
                 // Многострочное значение переносим по словам: [StaticLayout]
                 // разбивает раз при смене текста или ширины, а не каждый кадр.
@@ -329,6 +379,73 @@ class TextField(
         return false
     }
 
+    /**
+     * Базовая линия значения в однострочном поле.
+     *
+     * У outlined значение стоит по центру рамки. У filled — ниже: сверху
+     * отведено место под всплывшую подпись, и отсчёт идёт от [PADDING_TOP_DP]
+     * вниз на полную высоту строки с резервом под выносные (`top`), ровно
+     * как у `TextView` с включённым `includeFontPadding`. По центру значение
+     * у filled не стоит никогда, даже когда подпись ещё не всплыла.
+     */
+    private fun valueBaseline(ui: UiContext): Float {
+        if (style != TextFieldStyle.FILLED) {
+            return box.centerY() - (valuePaint.ascent() + valuePaint.descent()) / 2f
+        }
+        valuePaint.getFontMetrics(metrics)
+        return box.top + ui.dp(PADDING_TOP_DP) - metrics.top
+    }
+
+    /**
+     * Куда встаёт подпись, пока не всплыла.
+     *
+     * У outlined и у однострочного filled это разные места, и подменить одно
+     * другим нельзя: у outlined подпись обязана лечь ровно на будущее
+     * значение, иначе при вводе текст прыгнет из-под неё, а у filled она
+     * стоит по центру контейнера — там, где значения не будет никогда.
+     * Так и в оригинале: filled-поле разводит покой подписи и место
+     * значения намеренно, освобождая ей верх.
+     */
+    private fun restingLabelBaseline(ui: UiContext): Float = when {
+        !isSingleLine -> box.top + ui.dp(VERTICAL_PADDING_DP) - valuePaint.ascent()
+        style == TextFieldStyle.FILLED ->
+            (box.top + box.bottom - ui.dp(STROKE_DP)) / 2f -
+                (labelPaint.ascent() + labelPaint.descent()) / 2f
+
+        else -> box.centerY() - (valuePaint.ascent() + valuePaint.descent()) / 2f
+    }
+
+    /**
+     * Заливка filled-поля и подчёркивающая линия под ней.
+     *
+     * Скругление только сверху: снизу его съедает активная линия, и
+     * закруглённые нижние углы отрезали бы ей концы. Линия рисуется
+     * прямоугольником по нижней кромке, а не обводкой — обводка легла бы
+     * по всему периметру.
+     */
+    private fun drawFilledContainer(
+        canvas: Canvas,
+        ui: UiContext,
+        corner: Float,
+        stroke: Float,
+        outline: Int,
+    ) {
+        fillRadii[0] = corner
+        fillRadii[1] = corner
+        fillRadii[2] = corner
+        fillRadii[3] = corner
+        fillRadii[4] = 0f
+        fillRadii[5] = 0f
+        fillRadii[6] = 0f
+        fillRadii[7] = 0f
+        fillPath.reset()
+        fillPath.addRoundRect(box, fillRadii, Path.Direction.CW)
+        canvas.drawPath(fillPath, ui.fillRole(Role.SURFACE_CONTAINER_HIGHEST))
+
+        notch.set(box.left, box.bottom - stroke, box.right, box.bottom)
+        canvas.drawRect(notch, ui.fill(outline))
+    }
+
     // ------------------------------------------------------------ анимация
 
     private fun updateLabelTarget(animated: Boolean) {
@@ -360,17 +477,26 @@ class TextField(
     }
 
     private fun configureValuePaint(ui: UiContext) {
-        valuePaint.textSize = ui.sp(TextStyle.BODY_LARGE.sizeSp)
-        valuePaint.typeface = ui.regular
+        TextStyle.BODY_LARGE.applyTo(valuePaint, ui)
         // Выравнивание кисти, а не пересчёт координаты: ширину строки иначе
         // пришлось бы мерить на каждом кадре.
         valuePaint.textAlign = horizontalAlign
     }
 
+    /**
+     * Кисть подписи: кегль и разрядка едут вместе с всплытием.
+     *
+     * [TextStyle.applyTo] сюда не годится — у подписи нет одной роли, она
+     * на полпути между двумя. Поэтому и размер, и разрядка берутся
+     * интерполяцией: разрядка у мелкой роли заметно крупнее, и оставить её
+     * от одного конца значило бы, что подпись на лету меняет ширину рывком.
+     */
     private fun configureLabelPaint(ui: UiContext) {
         val large = ui.sp(TextStyle.BODY_LARGE.sizeSp)
         val small = ui.sp(TextStyle.BODY_SMALL.sizeSp)
         labelPaint.textSize = large + (small - large) * labelProgress
+        labelPaint.letterSpacing = TextStyle.BODY_LARGE.letterSpacing +
+            (TextStyle.BODY_SMALL.letterSpacing - TextStyle.BODY_LARGE.letterSpacing) * labelProgress
         labelPaint.typeface = ui.regular
         labelPaint.textAlign = horizontalAlign
     }
@@ -391,8 +517,21 @@ class TextField(
         // У многострочного поля редактор начинается от верхнего отступа, а не
         // от кромки: так первая строка живого редактора встаёт ровно туда, где
         // узел рисовал значение в покое, и текст не подскакивает при входе.
-        val editorTop = if (isSingleLine) top else top + verticalInset
-        val editorBottom = if (isSingleLine) bottom else bottom - verticalInset
+        //
+        // У filled-поля область не по границам узла, а ровно по строке
+        // значения. Редактор центрирует текст в том, что ему выдали, и на
+        // полной высоте поставил бы его посередине — то есть выше, чем
+        // рисовал узел, и текст подскочил бы при входе в поле.
+        val editorTop = when {
+            !isSingleLine -> top + verticalInset
+            style == TextFieldStyle.FILLED -> top + paddingTopInset
+            else -> top
+        }
+        val editorBottom = when {
+            !isSingleLine -> bottom - verticalInset
+            style == TextFieldStyle.FILLED -> top + paddingTopInset + valueLineHeight
+            else -> bottom
+        }
         if (rtl) {
             out.set(left + trailing, editorTop, right - editorInset, editorBottom)
         } else {
@@ -403,6 +542,10 @@ class TextField(
     private var editorInset = 0
     private var eyeInset = 0
     private var verticalInset = 0
+
+    /** Отступ до строки значения у filled и полная высота этой строки. */
+    private var paddingTopInset = 0
+    private var valueLineHeight = 0
 
     override val editorTextSizePx: Float get() = valuePaint.textSize
 
@@ -436,6 +579,12 @@ class TextField(
         verticalInset = ui.dp(VERTICAL_PADDING_DP).toInt()
         editorTextColor = ui[Role.ON_SURFACE]
         configureValuePaint(ui)
+        paddingTopInset = ui.dp(PADDING_TOP_DP).toInt()
+        // Высота строки с резервом под выносные — та же, по которой узел
+        // считает базовую линию значения. Совпадение здесь и означает, что
+        // текст не сдвинется, когда его подхватит настоящий редактор.
+        valuePaint.getFontMetrics(metrics)
+        valueLineHeight = (metrics.bottom - metrics.top).toInt()
     }
 
     // ---------------------------------------------------------- доступность
@@ -464,6 +613,16 @@ class TextField(
     private companion object {
         const val HEIGHT_DP = 56f
         const val PADDING_DP = 16f
+
+        /**
+         * Отступ сверху до строки значения у filled-поля — `paddingTop`
+         * его `TextInputEditText`. Вместе со всплывшей подписью,
+         * занимающей верх, из него и складывается высота в 56dp.
+         */
+        const val PADDING_TOP_DP = 24f
+
+        /** Верх строки всплывшей подписи — `boxCollapsedPaddingTop`. */
+        const val COLLAPSED_TOP_DP = 10f
 
         /** Отступ сверху и снизу у многострочного поля — до первой и после последней строки. */
         const val VERTICAL_PADDING_DP = 16f
