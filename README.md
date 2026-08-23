@@ -72,7 +72,7 @@ between any two palettes purely on the frame clock.</sub></p>
 
 ### Honest boundaries
 
-This is not a Compose replacement for a mainstream app. It ships **~60% of the
+This is not a Compose replacement for a mainstream app. It ships **~85% of the
 M3 component catalog**, it is maintained by one person, and it has no tooling,
 no preview, and no ecosystem. If you need the breadth and backing of Compose,
 use Compose. Knopochki wins in the niches below.
@@ -148,18 +148,26 @@ hierarchy.
 
 ## Components
 
-23 families from the M3 catalog (about 60%):
+29 families from the M3 catalog (about 85%):
 
 ```
-Buttons (5 styles) · Icon button (4) · FAB · Chip · Card · Divider
-Switch · Checkbox · Radio · Slider · Text field · Search bar
-List item + virtualized list · Menu · Tooltip
-Top app bar · Navigation bar · Navigation drawer · Tabs
+Buttons (5 styles) · Icon button (4) · FAB (3 sizes) · Extended FAB
+Segmented button · Chip (assist, filter, input, suggestion) · Card · Divider
+Switch · Checkbox · Radio · Slider · Text field (filled and outlined) · Search bar
+List item + virtualized list · Menu · Tooltip · Badge
+Top app bar · Bottom app bar · Navigation bar · Navigation rail
+Navigation drawer · Tabs · Pull to refresh
 Dialog · Bottom sheet · Snackbar · Progress (linear and circular)
 ```
 
-Not yet: Extended FAB, Segmented button, Badge, Carousel, Side sheet,
-Navigation rail, Bottom app bar, Date/Time picker.
+Not yet: Carousel, Side sheet, Date picker, Time picker, docked/floating toolbars.
+
+**Measured, not eyeballed.** Every component above is checked against the real
+Material Components widget: `ReferenceProbeActivity` renders both to bitmaps and
+a script reads container bounds, stroke widths, baselines and colors out of the
+pixels. Chips, the filled text field, the extended FAB, the navigation rail and
+the bottom app bar match the original to the pixel; the segmented button is
+within 1px on one divider. See [docs/parity.md](docs/parity.md).
 
 ## Under the hood
 
@@ -212,8 +220,8 @@ Strings.current = object : Strings() {
 ## By the numbers
 
 ```
-Release demo APK        ~110 KB
-Library sources         68 files, ~11k lines of Kotlin
+Release demo APK        ~120 KB
+Library sources         74 files, ~20k lines of Kotlin
 Runtime dependencies    none — only android.jar
 Skin                    78 numbers · 312 bytes
 10,000-row list         16 live nodes
