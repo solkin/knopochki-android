@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Тема нужна единственному потребителю — замерочному стенду
+    `ReferenceProbeActivity`, где рядом с нашими узлами стоят настоящие
+    виджеты Material Components. Живёт только в отладочной сборке: в
+    релизе ни темы, ни самой библиотеки нет.
+
+    Динамические цвета выключены намеренно. Эталон обязан быть тем же
+    baseline-скином (затравка #6750A4), что и палитра по умолчанию в
+    Knopochki, иначе сверяются не компоненты, а два разных Material You.
+-->
+<resources>
+
+    <style name="Theme.Probe" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+
+    <style name="Theme.Probe.Dark" parent="Theme.Material3.Dark.NoActionBar" />
+
+</resources>

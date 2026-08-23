@@ -49,6 +49,15 @@
             android:exported="true"
             android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar" />
 
+        <!--
+            Сверка с Material Components. Тема здесь своя, материаловская:
+            эталонные виджеты без неё не инфлейтятся вовсе.
+        -->
+        <activity
+            android:name=".ReferenceProbeActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Probe" />
+
     </application>
 
 </manifest>

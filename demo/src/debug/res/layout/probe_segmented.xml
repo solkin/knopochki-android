@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Эталон: сегментированная кнопка. Отдельного виджета у Material нет —
+    канонический способ ровно этот: группа переключения плюс кнопки
+    outlined-стиля, она сама сдвигает их на толщину обводки и скругляет края.
+-->
+<com.google.android.material.button.MaterialButtonToggleGroup
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/probe_group"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    app:selectionRequired="true"
+    app:singleSelection="true">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/probe_seg_1"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:layout_height="wrap_content"
+        android:text="Day" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/probe_seg_2"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:layout_height="wrap_content"
+        android:text="Week" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/probe_seg_3"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:layout_height="wrap_content"
+        android:text="Month" />
+
+</com.google.android.material.button.MaterialButtonToggleGroup>

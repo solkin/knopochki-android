@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Эталон: боковая навигация. Пункты добавляются кодом — меню-ресурс тут лишний. -->
+<com.google.android.material.navigationrail.NavigationRailView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/probe_rail"
+    android:layout_width="wrap_content"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="false" />

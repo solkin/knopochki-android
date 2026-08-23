@@ -57,4 +57,9 @@ kotlin {
 
 dependencies {
     implementation(project(":knopochki"))
+
+    // Только для замерочных стендов: настоящие виджеты Material Components
+    // ставятся рядом с нашими и служат эталоном при сверке. В релизной
+    // сборке демо и в самой библиотеке зависимостей по-прежнему нет.
+    debugImplementation("com.google.android.material:material:1.12.0")
 }

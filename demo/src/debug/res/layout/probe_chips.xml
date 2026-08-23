@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Эталон: четыре семейства чипов подряд. Держим их в одном файле, потому
+    что сверяется у них ровно одно — раскладка отступов вокруг подписи, а
+    она у каждого своя.
+-->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <com.google.android.material.chip.Chip
+        android:id="@+id/probe_chip_assist"
+        style="@style/Widget.Material3.Chip.Assist"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Assist"
+        app:chipIcon="@drawable/probe_ic_favorite" />
+
+    <com.google.android.material.chip.Chip
+        android:id="@+id/probe_chip_filter"
+        style="@style/Widget.Material3.Chip.Filter"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Filter" />
+
+    <com.google.android.material.chip.Chip
+        android:id="@+id/probe_chip_filter_on"
+        style="@style/Widget.Material3.Chip.Filter"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:checked="true"
+        android:text="Filter" />
+
+    <com.google.android.material.chip.Chip
+        android:id="@+id/probe_chip_input"
+        style="@style/Widget.Material3.Chip.Input"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Input"
+        app:chipIconVisible="false" />
+
+    <com.google.android.material.chip.Chip
+        android:id="@+id/probe_chip_input_avatar"
+        style="@style/Widget.Material3.Chip.Input"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Input"
+        app:chipIcon="@drawable/probe_ic_person" />
+
+    <com.google.android.material.chip.Chip
+        android:id="@+id/probe_chip_suggestion"
+        style="@style/Widget.Material3.Chip.Suggestion"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Suggestion" />
+
+</LinearLayout>
