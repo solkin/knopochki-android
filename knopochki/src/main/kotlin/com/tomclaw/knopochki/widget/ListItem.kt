@@ -179,11 +179,14 @@ class ListItem(
             slot.layout(x, y, x + trailingW, y + slot.measuredHeight)
         }
 
-        // Текст отступает от края на паддинг и на ведущий слот с зазором.
+        // Текст отступает от края на паддинг и на слот с зазором. Слоты выше
+        // уже разъехались по сторонам вёрстки, и место под текст обязано
+        // разъехаться вместе с ними: в RTL ведущий слот занимает правый край,
+        // и вычесть его надо справа, иначе подпись уезжает прямо под иконку.
         val leadingSpace = if (leading != null) leadingW + gapPx else 0
         val trailingSpace = if (trailing != null) trailingW + gapPx else 0
-        val textLeft = l + paddingPx + leadingSpace
-        val textRight = r - paddingPx - trailingSpace
+        val textLeft = l + paddingPx + (if (rtl) trailingSpace else leadingSpace)
+        val textRight = r - paddingPx - (if (rtl) leadingSpace else trailingSpace)
 
         // Текст центрируем блоком целиком, а не построчно: иначе строка с
         // пояснением и строка без него не выравниваются друг с другом.
