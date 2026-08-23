@@ -30,6 +30,9 @@ open class Strings {
     open fun sliderValue(value: CharSequence, max: CharSequence): CharSequence =
         "$value of $max"
 
+    /** Чип с крестиком: у него есть второе действие — убрать себя. */
+    open val chipRemovable: CharSequence get() = "Removable"
+
     /** Пункт нижней навигации с бейджем-точкой (без числа). */
     open fun badgeDot(label: CharSequence): CharSequence =
         "$label, new notification"
